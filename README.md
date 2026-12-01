@@ -8,6 +8,7 @@ timetable parsing, stop search, route discovery, journey planning and real-time 
 ## Features
 
 - **Live API tools** — query timetables, fares, disruptions, cancellations and real-time bus locations
+- **Coverage tools** — departures board, live ETA at a stop, filtered live buses, disruption-aware journey planning, and fares price extraction
 - **Stop search** — fuzzy text search across every bus stop in the UK
 - **Route finder** — discover all routes serving a pair of stops
 - **Journey planner** — "get to X by Y o'clock" with support for direct and chained multi-leg journeys
@@ -25,6 +26,20 @@ uvx openbusdata-mcp
 
 ```bash
 pip install openbusdata-mcp
+```
+
+### Option 3: via Docker (recommended for always-on deployments)
+
+```bash
+docker build -f Dockerfile.image -t openbusdata-mcp:latest .
+
+# The named volume persists the SQLite timetable index across container
+# restarts — first bootstrap downloads ~940 datasets, after that startup is
+# instant with no re-download.
+docker run -i --rm \
+  -e OPENBUS_API_KEY \
+  -v openbusdata-cache:/root/.cache/openbusdata \
+  openbusdata-mcp
 ```
 
 ## Configuration
@@ -72,6 +87,27 @@ Add to your MCP client (Claude Desktop, Cursor, etc.):
 }
 ```
 
+### With Docker
+
+```json
+{
+  "mcpServers": {
+    "openbusdata": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "-e", "OPENBUS_API_KEY",
+               "-v", "openbusdata-cache:/root/.cache/openbusdata",
+               "openbusdata-mcp"],
+      "env": {
+        "OPENBUS_API_KEY": "your-api-key-here"
+      }
+    }
+  }
+}
+```
+
+For the full ops detail — initial bootstrap (~940 datasets), scheduled delta
+refreshes, key rotation and verification — see [docs/RUNBOOK.md](docs/RUNBOOK.md).
+
 ## Development
 
 ```bash
@@ -79,8 +115,11 @@ Add to your MCP client (Claude Desktop, Cursor, etc.):
 python -m venv .venv
 source .venv/bin/activate  # or .venv\Scripts\activate on Windows
 
-# Install dependencies
+# Install in editable mode with test dependencies
 pip install -e ".[dev]"
+
+# Run the test suite
+pytest
 
 # Run server
 python -m openbusdata_mcp.server
